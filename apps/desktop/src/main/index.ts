@@ -11,7 +11,7 @@ import { copyFileSync, existsSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { httpUrl, projectSchema, settingsSchema, type Progress } from '@golive/core'
 import { inspectSource } from './files'
-import { createGateway } from './gateway'
+import { createGateway, probeConnection } from './gateway'
 import { createPublishController } from './publish'
 import { initAutoUpdater } from './updater'
 import { publicState, removeProject, saveProject, saveSettings } from './store'
@@ -87,7 +87,7 @@ async function publishServices() {
   return {
     gateway: createGateway(state.settings),
     uploader: createOssUploader(state.settings),
-    secrets: [state.settings.accessKeySecret]
+    secrets: [state.settings.accessKeySecret, state.settings.adminToken, state.settings.databaseUrl]
   }
 }
 
@@ -117,6 +117,8 @@ function registerIpc() {
   })
   // 保存前用 zod 重新校验；凭据明文随配置一起落盘
   ipcMain.handle('settings:save', (_event, settings: unknown) => saveSettings(settingsSchema.parse(settings)))
+  // 设置保存前的连接探测：一次轻请求同时验证管理接口主机与令牌
+  ipcMain.handle('connection:probe', (_event, settings: unknown) => probeConnection(settingsSchema.parse(settings)))
   // 发布链路总入口：调用发布协调器；成功后顺手保存项目配置，
   // 保存失败只提示、不掩盖“远程已发布成功”的结果
   ipcMain.handle('publish:start', async (_event, project: unknown) => {

@@ -13,6 +13,8 @@ const NOW = 1788782400000
 
 const settings: Settings = {
   apiUrl: 'https://gw.example.com',
+  adminToken: '',
+  databaseUrl: '',
   region: 'oss-cn-test',
   bucket: 'bucket',
   accessKeyId: 'ak',
@@ -54,6 +56,7 @@ interface Fixture {
   failOn?: (input: UploadInput) => boolean
   scriptResult?: 'ok' | 'fail' | 'cancel'
   scriptEnvs?: Array<Record<string, string>>
+  scriptSecrets?: Array<string[]>
 }
 
 function makeServices(fix: Fixture): PublishServices {
@@ -89,9 +92,10 @@ function makeServices(fix: Fixture): PublishServices {
 
 function scriptRunner(fix: Fixture): ScriptRunner {
   return {
-    run({ env }) {
+    run({ env, secrets }) {
       fix.events.push('script')
       fix.scriptEnvs = [...(fix.scriptEnvs ?? []), env]
+      fix.scriptSecrets = [...(fix.scriptSecrets ?? []), secrets]
       if (fix.scriptResult === 'fail') {
         return { done: Promise.reject(new Error('脚本执行失败，退出码 2')), cancel: () => {} }
       }
@@ -328,4 +332,44 @@ test('资源引用校验失败以 failed 结果返回，不走 reject', async ()
     assert.ok(outcome.message.includes('404'))
   }
   assert.equal(fix.deploys.length, 0)
+})
+
+test('全局配置 databaseUrl 时注入 DATABASE_URL 并纳入日志脱敏清单', async () => {
+  const { project } = await makeProject()
+  const databaseUrl = 'postgres://lightfish:secret-pw@db.example.com:5432/lightfish_data'
+  const fix: Fixture = {
+    events: [],
+    appQueue: [],
+    gets: [],
+    deploys: [],
+    deployResult: entryFixture(),
+    uploads: [],
+    scriptResult: 'ok',
+    scriptEnvs: [],
+    scriptSecrets: []
+  }
+  const controller = createPublishController()
+  const services = makeServices(fix)
+  services.runScript = scriptRunner(fix)
+  await controller.publish(project, { ...settings, databaseUrl }, services, () => {})
+  assert.equal(fix.scriptEnvs?.[0].DATABASE_URL, databaseUrl)
+  // 连接串含密码，必须进入脚本日志脱敏清单
+  assert.ok(fix.scriptSecrets?.[0].includes(databaseUrl))
+})
+
+test('未配置 databaseUrl 时不注入 DATABASE_URL', async () => {
+  const { project } = await makeProject()
+  const fix: Fixture = {
+    events: [],
+    appQueue: [],
+    gets: [],
+    deploys: [],
+    deployResult: entryFixture(),
+    uploads: [],
+    scriptResult: 'ok',
+    scriptEnvs: [],
+    scriptSecrets: []
+  }
+  await runPublish(fix, project, scriptRunner(fix))
+  assert.equal(fix.scriptEnvs?.[0].DATABASE_URL, undefined)
 })

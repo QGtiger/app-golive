@@ -36,6 +36,9 @@ const api: DesktopAPI = {
   // 保存全局连接设置（网关地址、OSS 凭据等，明文整体落盘）
   saveSettings: (settings: Settings) => ipcRenderer.invoke('settings:save', settings),
 
+  // 保存前连接探测：主进程向网关管理接口发一次轻请求，返回主机/令牌的可用性结论
+  probeConnection: (settings: Settings) => ipcRenderer.invoke('connection:probe', settings),
+
   // 发布链路总入口：主进程执行「查应用 → 跑脚本 → 上传 → 登记」全流程，
   // 过程中通过 onProgress 持续回推进度；最终返回三态结果：
   // published（成功，带访问地址）/ uncertain（结果待确认）/ cancelled（已取消）。

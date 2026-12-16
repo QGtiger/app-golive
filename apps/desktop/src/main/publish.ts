@@ -128,22 +128,27 @@ export function createPublishController(): PublishController {
       const assetBase = `${publicRoot}/${project.appId}/${version}/`
       log.info(`版本号：${version}`)
 
-      // ③ 执行发布前脚本：注入 GOLIVE_* 环境变量、日志脱敏后实时转发；非零退出即终止
+      // ③ 执行发布前脚本：注入 GOLIVE_* 环境变量、日志脱敏后实时转发；非零退出即终止。
+      //    全局设置配置了线上数据库时额外注入 DATABASE_URL（工具链 0.0.28+ 的迁移目标），
+      //    连接串含密码，一并纳入日志脱敏清单
       if (project.script.trim()) {
         active.stage = 'build'
         emit({ stage: 'build', message: '正在执行发布前脚本…' })
         log.info(`① 执行发布前脚本（${project.script.trim().split('\n')[0]}）`)
-        log.debug(`注入环境变量：GOLIVE_APP_ID=${project.appId} GOLIVE_VERSION=${version} GOLIVE_ASSET_BASE=${assetBase}`)
+        const scriptEnv: Record<string, string> = {
+          GOLIVE_APP_ID: project.appId,
+          GOLIVE_VERSION: String(version),
+          GOLIVE_ASSET_BASE: assetBase
+        }
+        const databaseUrl = settings.databaseUrl.trim()
+        if (databaseUrl) scriptEnv.DATABASE_URL = databaseUrl
+        log.debug(`注入环境变量：GOLIVE_APP_ID=${project.appId} GOLIVE_VERSION=${version} GOLIVE_ASSET_BASE=${assetBase}${databaseUrl ? ' DATABASE_URL=<已配置>' : ''}`)
         const runner = services.runScript ?? nodeScriptRunner
         const run = runner.run({
           script: project.script,
           cwd: project.cwd,
-          env: {
-            GOLIVE_APP_ID: project.appId,
-            GOLIVE_VERSION: String(version),
-            GOLIVE_ASSET_BASE: assetBase
-          },
-          secrets: services.secrets,
+          env: scriptEnv,
+          secrets: [...services.secrets, ...(databaseUrl ? [databaseUrl] : [])],
           onLog: chunk => emit({ stage: 'build', message: '正在执行发布前脚本…', log: chunk })
         })
         active.killScript = run.cancel

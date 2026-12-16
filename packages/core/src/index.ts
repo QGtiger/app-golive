@@ -18,6 +18,10 @@ export type Project = z.infer<typeof projectSchema>
 
 export const settingsSchema = z.object({
   apiUrl: z.string().url(),
+  /** 前端网关管理接口的管理令牌（Authorization: Bearer <ADMIN_TOKEN>） */
+  adminToken: z.string().default(''),
+  /** 线上数据库连接串：发布脚本阶段作为 DATABASE_URL 注入（迁移目标），所有项目共用 */
+  databaseUrl: z.string().default(''),
   region: z.string().min(1),
   bucket: z.string().min(1),
   accessKeyId: z.string(),
@@ -30,6 +34,8 @@ export type Settings = z.infer<typeof settingsSchema>
 
 export const defaultSettings: Settings = {
   apiUrl: '',
+  adminToken: '',
+  databaseUrl: '',
   region: 'oss-cn-hangzhou',
   bucket: '',
   accessKeyId: '',
@@ -38,6 +44,11 @@ export const defaultSettings: Settings = {
   domainSuffix: 'lightfish.top',
   protocol: 'https'
 }
+
+/** 设置保存时的连接探测结论：ok=可发布；否则给出可操作的修复指引 */
+export type ConnectionProbeResult =
+  | { ok: true; message: string }
+  | { ok: false; kind: 'token' | 'host' | 'network'; message: string }
 
 export interface AppEntry {
   id: string
@@ -100,6 +111,8 @@ export interface DesktopAPI {
   removeProject(id: string): Promise<void>
   /** 保存全局连接设置（含明文凭据，整体落盘） */
   saveSettings(settings: Settings): Promise<void>
+  /** 保存前探测：向网关管理接口发一次轻请求，验证主机与令牌是否可用 */
+  probeConnection(settings: Settings): Promise<ConnectionProbeResult>
   publish(project: Project): Promise<PublishOutcome>
   cancel(): Promise<void>
   open(url: string): Promise<void>
