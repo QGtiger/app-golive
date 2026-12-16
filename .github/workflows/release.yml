@@ -11,11 +11,11 @@ jobs:
     strategy:
       matrix:
         include:
-          - os: macos-14
+          - os: macos-15
             artifact_name: mac-arm64
             arch: arm64
             build_script: build:mac
-          - os: macos-14
+          - os: macos-15
             artifact_name: mac-x64
             arch: x64
             build_script: build:mac-x64
