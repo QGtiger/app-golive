@@ -71,6 +71,25 @@ jobs:
         uses: softprops/action-gh-release@v1
         with:
           draft: true
+          body: |
+            ## 下载
+
+            | 平台 | 文件 |
+            | --- | --- |
+            | macOS (Apple Silicon / M 系列) | GoLive-mac-arm64.dmg |
+            | macOS (Intel) | GoLive-mac-x64.dmg |
+            | Windows x64 | GoLive-*-setup.exe |
+
+            ## macOS 安装提示
+
+            本应用未做 Apple 签名与公证，首次打开若提示 **「"GoLive"已损坏，无法打开」**，并非文件损坏，
+            而是 macOS Gatekeeper 对未公证应用的拦截。将应用拖入「应用程序」后，在终端执行以下命令即可：
+
+            ```sh
+            xattr -cr /Applications/GoLive.app
+            ```
+
+            之后正常打开即可，只需执行一次。
           files: |
             artifacts/**/*.dmg
             artifacts/**/GoLive*.exe

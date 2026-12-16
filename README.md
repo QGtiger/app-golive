@@ -22,6 +22,32 @@ pnpm pack       # 构建并打包 macOS .app 目录（未签名公证）
 
 要求 Node.js 20+ 与 pnpm 10+。第一版以 macOS 开发验证为主。
 
+## 下载与安装（macOS）
+
+普通用户从 [Releases](https://github.com/QGtiger/app-golive/releases) 页面下载 DMG 即可：
+
+- Apple Silicon（M 系列）：`GoLive-mac-arm64.dmg`
+- Intel 芯片：`GoLive-mac-x64.dmg`
+
+> 当前发布包未做 Apple 开发者签名与公证（需要付费的 Apple Developer Program），首次打开时 macOS 可能提示
+> **「"GoLive"已损坏，无法打开，您应该将它移到废纸篓」**。这并不是文件真的损坏，而是 macOS Gatekeeper
+> 对未公证应用的拦截。用下面任一方式放行即可：
+
+**方式一：终端命令（推荐，一步到位）**
+
+把 GoLive 拖入「应用程序」文件夹后，在终端执行：
+
+```sh
+xattr -cr /Applications/GoLive.app
+```
+
+之后正常双击打开即可，只需做一次。
+
+**方式二：系统设置放行**
+
+如果提示是「无法验证开发者」（而非「已损坏」），可以在「系统设置 → 隐私与安全性」页面底部找到关于 GoLive
+的拦截提示，点击「仍要打开」。「已损坏」提示通常不会出现这个按钮，请使用方式一。
+
 ## 技术栈
 
 | 项目 | 选型 |
